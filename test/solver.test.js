@@ -13,7 +13,7 @@ check('weights sum to 10000 bps and respect the 40% cap', () => {
     for (const k of [2, 3, 4, 5, 6, 8]) {
       const r = solver.solve({ riskAversion: q, maxPositions: k, seed: 42 });
       assert.strictEqual(r.weightsBps.reduce((a, b) => a + b, 0), 10000, `q=${q} k=${k}`);
-      assert.ok(Math.max(...r.weightsBps) <= (r.selectedCount >= 3 ? 4000 : 6000), `cap q=${q} k=${k}`);
+      assert.ok(Math.max(...r.weightsBps) <= (r.selectedCount >= 4 ? 2500 : r.selectedCount === 3 ? 4000 : 6000), `cap q=${q} k=${k}`);
       assert.ok(r.constraintsOk, `constraints q=${q} k=${k}`);
       assert.ok(r.selectedCount <= k && r.selectedCount >= 2, `cardinality q=${q} k=${k}`);
     }

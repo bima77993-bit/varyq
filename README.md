@@ -12,8 +12,8 @@ imagines *platforms submitting problems on behalf of their users* (§8.1).
 VaryQ is that platform client, live on Testnet 2 today:
 
 1. **Formulate** — risk aversion `q` and position cap `K` become a QUBO over
-   8 sleeves (QMS, test USDC/USDT, WETH, WBTC, QWAP LP basket, post-quantum
-   infra basket, AI agent basket):
+   8 sleeves (QMS, test USDC, WETH, WBTC, QWAP LP basket, post-quantum
+   infra basket, AI agent basket, QMS staking sleeve):
    `minimize q·xᵀΣx − μᵀx + P(Σxᵢ − K)²`.
 2. **Solve & verify** — simulated annealing with cardinality-preserving swap
    moves, proven optimal by exact enumeration for this universe, and
@@ -88,7 +88,7 @@ test-hardhat/              contract tests (7 passing)
 ## Security notes
 
 - Custom errors, checks-effects-interactions, reentrancy lock, two-step
-  ownership, per-sleeve concentration cap (70% contract-level, 40% solver),
+  ownership, per-sleeve concentration cap (70% contract-level; solver 25% for 4+ positions),
   sleeve accounting always sums to the user balance (rounding remainder is
   explicitly assigned, tested to the wei).
 - Withdrawals remain open while paused.

@@ -26,27 +26,27 @@
 
   // 8 sleeves. Order must match VaryQVault sleeve indices.
   var ASSETS = [
-    { symbol: 'QMS',   name: 'QMS (native)',        mu: 0.42, vol: 0.85 },
+    { symbol: 'QMS',   name: 'QMS (native)',        mu: 0.62, vol: 0.85 },
     { symbol: 'USDC',  name: 'Test USDC',           mu: 0.04, vol: 0.02 },
-    { symbol: 'USDT',  name: 'Test USDT',           mu: 0.04, vol: 0.02 },
     { symbol: 'WETH',  name: 'Wrapped ETH (test)',  mu: 0.28, vol: 0.65 },
     { symbol: 'WBTC',  name: 'Wrapped BTC (test)',  mu: 0.24, vol: 0.55 },
-    { symbol: 'QWAP',  name: 'QWAP LP basket',      mu: 0.35, vol: 0.70 },
-    { symbol: 'PQ',    name: 'Post-quantum infra',  mu: 0.38, vol: 0.78 },
-    { symbol: 'AGENT', name: 'AI agent basket',     mu: 0.45, vol: 0.95 }
+    { symbol: 'QWAP',  name: 'QWAP LP basket',      mu: 0.45, vol: 0.70 },
+    { symbol: 'PQ',    name: 'Post-quantum infra',  mu: 0.50, vol: 0.78 },
+    { symbol: 'AGENT', name: 'AI agent basket',     mu: 0.58, vol: 0.95 },
+    { symbol: 'STAKE', name: 'QMS staking sleeve',  mu: 0.48, vol: 0.60 }
   ];
 
   // Pairwise correlations (symmetric, diagonal 1). Stables correlate with
   // each other; crypto sleeves correlate moderately; baskets track QMS.
   var CORR = [
-    [1.00, 0.05, 0.05, 0.55, 0.50, 0.80, 0.70, 0.60],
-    [0.05, 1.00, 0.98, 0.05, 0.05, 0.10, 0.05, 0.05],
-    [0.05, 0.98, 1.00, 0.05, 0.05, 0.10, 0.05, 0.05],
-    [0.55, 0.05, 0.05, 1.00, 0.75, 0.50, 0.45, 0.55],
-    [0.50, 0.05, 0.05, 0.75, 1.00, 0.45, 0.40, 0.50],
-    [0.80, 0.10, 0.10, 0.50, 0.45, 1.00, 0.65, 0.60],
-    [0.70, 0.05, 0.05, 0.45, 0.40, 0.65, 1.00, 0.55],
-    [0.60, 0.05, 0.05, 0.55, 0.50, 0.60, 0.55, 1.00]
+    [1.00, 0.05, 0.55, 0.50, 0.80, 0.70, 0.60, 0.85],
+    [0.05, 1.00, 0.05, 0.05, 0.10, 0.05, 0.05, 0.05],
+    [0.55, 0.05, 1.00, 0.75, 0.50, 0.45, 0.55, 0.45],
+    [0.50, 0.05, 0.75, 1.00, 0.45, 0.40, 0.50, 0.40],
+    [0.80, 0.10, 0.50, 0.45, 1.00, 0.65, 0.60, 0.70],
+    [0.70, 0.05, 0.45, 0.40, 0.65, 1.00, 0.55, 0.60],
+    [0.60, 0.05, 0.55, 0.50, 0.60, 0.55, 1.00, 0.50],
+    [0.85, 0.05, 0.45, 0.40, 0.70, 0.60, 0.50, 1.00]
   ];
 
   function covariance() {
@@ -193,8 +193,18 @@
     }
     var bps = w.map(function (v) { return Math.round(v * 10000); });
     var diff = 10000 - bps.reduce(function (a, b) { return a + b; }, 0);
-    var maxIdx = bps.indexOf(Math.max.apply(null, bps));
-    bps[maxIdx] += diff;
+    while (diff !== 0) {
+      var step = diff > 0 ? 1 : -1;
+      var bestIdx = -1;
+      for (var i2 = 0; i2 < bps.length; i2++) {
+        if (bps[i2] === 0) continue;
+        if (step > 0 && bps[i2] >= cap) continue;
+        if (bestIdx === -1 || bps[i2] > bps[bestIdx]) bestIdx = i2;
+      }
+      if (bestIdx === -1) break;
+      bps[bestIdx] += step;
+      diff -= step;
+    }
     return bps;
   }
 
@@ -232,7 +242,7 @@
     // Constraint check against the original problem (whitepaper §8.3):
     // a QUBO minimizer is only accepted if it satisfies cardinality.
     var selected = x.reduce(function (a, b) { return a + b; }, 0);
-    var capBps = selected >= 3 ? 4000 : 6000;
+    var capBps = selected >= 4 ? 2500 : selected === 3 ? 4000 : 6000;
     var bps = weightsBps(x, capBps);
     var sumBps = bps.reduce(function (a, b) { return a + b; }, 0);
     var maxBps = Math.max.apply(null, bps);
