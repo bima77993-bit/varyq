@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaryQ — QUBO portfolio optimizer on QMS</title>
+<meta name="description" content="VaryQ turns QMS useful work into a product: Markowitz portfolio optimization formulated as a QUBO, solved and verified in your browser, committed on QMS Testnet with post-quantum finality.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d28d9'/%3E%3Cpath d='M7 8l6 16 4-10 3 6 5-12' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><path d="M5 7l7 18 4.5-11 3.5 7 7-14" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span>VaryQ</span>
+    <span class="badge">QMS Testnet</span>
+  </a>
+  <nav>
+    <a href="#optimizer">Optimizer</a>
+    <a href="#vault">Vault</a>
+    <a href="#analytics">Analytics</a>
+    <a href="#how">How it works</a>
+    <a id="repo-link" href="#" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button id="connect-btn" class="btn btn-primary" type="button">Connect wallet</button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Builder Cohort II · DeFi × compute</p>
+      <h1>Portfolio optimization is QMS's first useful-work problem. <span class="accent">VaryQ is its first client.</span></h1>
+      <p class="lede">
+        The QMS whitepaper (§8) names Markowitz portfolio optimization as the first commercial
+        problem class for its solver marketplace — and imagines platforms submitting problems
+        on behalf of their users. VaryQ is that platform: it formulates your allocation as a
+        QUBO, solves it, verifies it against the original constraints, and commits it on-chain
+        under QMS post-quantum finality.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#optimizer">Run the optimizer</a>
+        <a class="btn btn-ghost" id="contract-link" href="#" target="_blank" rel="noopener">View contract on QMSScan</a>
+      </div>
+      <p class="fineprint">Testnet only. Test QMS has no monetary value. Model inputs are illustrative, not market data or financial advice.</p>
+    </div>
+    <div class="hero-panel" aria-label="Live QMS network status">
+      <div class="panel-head">
+        <span class="dot" id="rpc-dot"></span>
+        <span>QMS Testnet · chain 19480</span>
+        <span class="panel-head-right" id="rpc-state">connecting…</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat"><span class="stat-label">Latest block</span><span class="stat-value" id="stat-latest">—</span></div>
+        <div class="stat"><span class="stat-label">Finalized block</span><span class="stat-value" id="stat-finalized">—</span></div>
+        <div class="stat"><span class="stat-label">Finality lag</span><span class="stat-value" id="stat-lag">—</span></div>
+        <div class="stat"><span class="stat-label">Vault TVL (test QMS)</span><span class="stat-value" id="stat-tvl">—</span></div>
+        <div class="stat"><span class="stat-label">Vault users</span><span class="stat-value" id="stat-users">—</span></div>
+        <div class="stat"><span class="stat-label">Allocations committed</span><span class="stat-value" id="stat-commits">—</span></div>
+      </div>
+      <p class="panel-note">Finality on QMS is explicit and hybrid post-quantum (ML-DSA-44 + Ed25519). VaryQ tracks every commit from <em>pending</em> to <em>finalized</em> — the state that cannot be reverted.</p>
+    </div>
+  </section>
+
+  <section id="optimizer" class="section">
+    <div class="section-head">
+      <h2>1 · Optimize</h2>
+      <p>Choose a risk profile. The solver minimizes <code>q·xᵀΣx − μᵀx + P(Σxᵢ − K)²</code> by simulated annealing, then proves the result optimal by exact enumeration for this 8-asset universe and re-checks every constraint before you can commit it.</p>
+    </div>
+    <div class="card optimizer-card">
+      <div class="controls">
+        <label>
+          <span>Risk aversion <strong id="risk-label">q = 1.0</strong></span>
+          <input id="risk" type="range" min="0.2" max="3" step="0.1" value="1">
+          <span class="control-hints"><span>aggressive</span><span>defensive</span></span>
+        </label>
+        <label>
+          <span>Max positions <strong id="k-label">K = 4</strong></span>
+          <input id="positions" type="range" min="2" max="8" step="1" value="4">
+          <span class="control-hints"><span>concentrated</span><span>diversified</span></span>
+        </label>
+        <label>
+          <span>Solver seed</span>
+          <input id="seed" type="number" min="1" max="999999999" value="42">
+          <span class="control-hints"><span>same seed + params = same solution, reproducible by anyone</span></span>
+        </label>
+        <button id="solve-btn" class="btn btn-primary" type="button">Solve QUBO</button>
+      </div>
+      <div class="solution">
+        <div class="solution-head">
+          <h3>Allocation</h3>
+          <span id="solution-badges" class="badges"></span>
+        </div>
+        <div id="allocation-bars" class="bars" aria-live="polite"></div>
+        <div class="solution-stats">
+          <div><span>Expected return (model)</span><strong id="sol-return">—</strong></div>
+          <div><span>Volatility (model)</span><strong id="sol-vol">—</strong></div>
+          <div><span>QUBO objective</span><strong id="sol-objective">—</strong></div>
+          <div><span>Solution hash</span><strong id="sol-hash" class="mono">—</strong></div>
+        </div>
+        <p class="fineprint">μ/Σ are illustrative testnet model inputs (see <code>src/solver.js</code>), not live market data. On QMS v2 this exact problem is what miners solve for client rewards; VaryQ already speaks that language.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="vault" class="section">
+    <div class="section-head">
+      <h2>2 · Deposit &amp; commit</h2>
+      <p>Deposit test QMS into the VaryQ vault, then commit the allocation above. The contract stores your weights, the solution hash, and the objective — anyone can recompute the solver run and verify your allocation matches. Withdrawals are always open.</p>
+    </div>
+    <div class="card vault-card">
+      <div class="vault-col">
+        <h3>Your position</h3>
+        <div class="position-rows">
+          <div><span>Wallet</span><strong id="pos-wallet" class="mono">not connected</strong></div>
+          <div><span>Wallet balance</span><strong id="pos-wallet-balance">—</strong></div>
+          <div><span>Vault balance</span><strong id="pos-balance">—</strong></div>
+          <div><span>Allocations committed</span><strong id="pos-commits">—</strong></div>
+          <div><span>Last commit</span><strong id="pos-last">—</strong></div>
+        </div>
+        <div id="pos-sleeves" class="sleeves"></div>
+      </div>
+      <div class="vault-col">
+        <h3>Actions</h3>
+        <label class="field">
+          <span>Amount (test QMS)</span>
+          <input id="amount" type="number" min="0" step="0.1" value="1">
+        </label>
+        <div class="action-row">
+          <button id="deposit-btn" class="btn btn-primary" type="button">Deposit</button>
+          <button id="withdraw-btn" class="btn btn-ghost" type="button">Withdraw</button>
+        </div>
+        <button id="commit-btn" class="btn btn-accent" type="button">Commit allocation on-chain</button>
+        <p class="fineprint">Need test QMS? <a href="https://faucet.testnet.qms.finance" target="_blank" rel="noopener">Official faucet</a> — 10 QMS per request. VaryQ never asks for your seed phrase or private key.</p>
+        <div id="tx-status" class="tx-status" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="analytics" class="section">
+    <div class="section-head">
+      <h2>Analytics</h2>
+      <p>Read live from the vault contract and its events on QMS Testnet. This is the measurement page referenced in the Builder Cohort II application.</p>
+    </div>
+    <div class="card">
+      <div class="stat-grid analytics-grid">
+        <div class="stat"><span class="stat-label">Unique users (all time)</span><span class="stat-value" id="an-users">—</span></div>
+        <div class="stat"><span class="stat-label">Active users (30 days)</span><span class="stat-value" id="an-active">—</span></div>
+        <div class="stat"><span class="stat-label">Allocations committed</span><span class="stat-value" id="an-commits">—</span></div>
+        <div class="stat"><span class="stat-label">Gross deposits (test QMS)</span><span class="stat-value" id="an-deposited">—</span></div>
+        <div class="stat"><span class="stat-label">TVL (test QMS)</span><span class="stat-value" id="an-tvl">—</span></div>
+        <div class="stat"><span class="stat-label">Contract</span><span class="stat-value mono small" id="an-contract">—</span></div>
+      </div>
+      <h3 class="events-title">Recent vault events</h3>
+      <div id="events" class="events">Loading events from QMS Testnet…</div>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <div class="section-head">
+      <h2>How it works</h2>
+    </div>
+    <div class="steps">
+      <article class="card step">
+        <span class="step-num">01</span>
+        <h3>Formulate</h3>
+        <p>Your risk aversion <em>q</em> and position cap <em>K</em> become a QUBO over 8 sleeves — QMS, test stables, WETH/WBTC, and QMS ecosystem baskets — exactly the reduction in whitepaper §8.2.</p>
+      </article>
+      <article class="card step">
+        <span class="step-num">02</span>
+        <h3>Solve &amp; verify</h3>
+        <p>Simulated annealing with cardinality-preserving swap moves finds the optimum; exact enumeration proves it for this universe; constraints are re-checked before commit (§8.3). The seed makes every run reproducible.</p>
+      </article>
+      <article class="card step">
+        <span class="step-num">03</span>
+        <h3>Commit under PQ finality</h3>
+        <p>Weights, solution hash, and objective are committed to the vault contract. VaryQ waits for the finalized block — hybrid ML-DSA-44 + Ed25519 finality — before calling your allocation settled.</p>
+      </article>
+      <article class="card step">
+        <span class="step-num">04</span>
+        <h3>Roadmap: miners solve it</h3>
+        <p>90 days: QWAP execution of rebalances, live μ/Σ estimation, larger universes, and submitting problems to the QMS useful-work marketplace when v2 client rewards open — VaryQ as the platform client of §8.1.</p>
+      </article>
+    </div>
+    <div class="card roadmap">
+      <h3>90-day plan</h3>
+      <ol>
+        <li><strong>Days 1–30:</strong> QWAP swap execution for sleeve rebalances (WQMS/USDC/USDT/WETH/WBTC), price-based μ/Σ estimation from QWAP pools, public solver API.</li>
+        <li><strong>Days 31–60:</strong> Larger universes (32+ assets) where annealing beats enumeration, treasury mode for DAOs (whitepaper §8.4), allocation alerts, security review + bug bounty.</li>
+        <li><strong>Days 61–90:</strong> Useful-work marketplace integration the moment v2 opens, ERC-4337 smart-account vaults with session keys, mainnet readiness with the QMS team.</li>
+      </ol>
+      <p class="fineprint">Revenue: a small management fee on vault TVL and a solver fee per marketplace problem, charged only on mainnet. Testnet is free forever.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>VaryQ — built on QMS Testnet by Rommy Ariandi (<a href="https://github.com/bima77993-bit" target="_blank" rel="noopener">@bima77993-bit</a>). Open source, MIT.</p>
+  <p class="fineprint">Not financial advice. Testnet tokens have no value. Sleeves are on-chain accounting buckets on testnet; execution via QWAP is on the roadmap above.</p>
+</footer>
+
+<script src="src/config.js"></script>
+<script src="src/solver.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
