@@ -16,11 +16,17 @@ function rpc(method, params = []) {
   }
   args.push('--data', JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), RPC);
   let out;
-  try {
-    out = execFileSync('curl', args, { encoding: 'utf8', timeout: 70000, stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (e) {
-    // Never surface curl argv: it may contain proxy credentials.
-    throw new Error(`RPC transport failed for ${method} (curl exit ${e.status ?? 'unknown'})`);
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      out = execFileSync('curl', args, { encoding: 'utf8', timeout: 70000, stdio: ['ignore', 'pipe', 'pipe'] });
+      break;
+    } catch (e) {
+      if (attempt === 4) {
+        // Never surface curl argv: it may contain proxy credentials.
+        throw new Error(`RPC transport failed for ${method} (curl exit ${e.status ?? 'unknown'})`);
+      }
+      execFileSync('sleep', [String(attempt * 2)]);
+    }
   }
   const json = JSON.parse(out);
   if (json.error) throw new Error(`${method}: ${JSON.stringify(json.error)}`);

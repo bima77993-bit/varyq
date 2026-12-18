@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaryQ — signed transaction broadcaster (QMS Testnet)</title>
+<meta name="description" content="Broadcast a locally-signed raw transaction to QMS Testnet. Your private key never leaves your machine; only the signed bytes are sent.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main style="max-width:820px;margin:0 auto;padding:2.5rem 1.2rem 4rem">
+  <p class="eyebrow">VaryQ tooling</p>
+  <h1 style="font-size:2rem">Signed transaction broadcaster</h1>
+  <p class="lede">Paste a <strong>locally signed</strong> raw transaction and broadcast it to the
+  QMS Testnet public RPC. Signing happens on your machine — this page never sees a private key
+  or seed phrase, and you should never paste one anywhere.</p>
+  <div class="card">
+    <label class="field">
+      <span>Raw signed transaction (0x…)</span>
+      <textarea id="raw" rows="6" spellcheck="false"
+        style="background:var(--bg-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:0.8rem;font-family:ui-monospace,Menlo,monospace;font-size:0.85rem;width:100%"
+        placeholder="0xf86c…"></textarea>
+    </label>
+    <div class="action-row">
+      <button id="send" class="btn btn-primary" type="button">Broadcast to QMS Testnet</button>
+    </div>
+    <div id="out" class="tx-status" aria-live="polite"></div>
+  </div>
+  <p class="fineprint"><a href="./">← Back to VaryQ</a> · RPC https://rpc.testnet.qms.finance · chain 19480</p>
+</main>
+<script>
+(function () {
+  var RPC = 'https://rpc.testnet.qms.finance';
+  var EXPLORER = 'https://testnet.qmsscan.io';
+  var id = 0;
+  function rpc(method, params) {
+    return fetch(RPC, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: method, params: params })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+      return j.result;
+    });
+  }
+  function line(html) {
+    var div = document.createElement('div');
+    div.className = 'tx-line'; div.innerHTML = html;
+    document.getElementById('out').prepend(div);
+    return div;
+  }
+  document.getElementById('send').addEventListener('click', function () {
+    var raw = document.getElementById('raw').value.trim();
+    if (!/^0x[0-9a-fA-F]+$/.test(raw)) { line('<span class="failed">Not a raw transaction hex string.</span>'); return; }
+    var status = line('<span class="pending">Broadcasting…</span>');
+    rpc('eth_sendRawTransaction', [raw]).then(function (hash) {
+      status.innerHTML = 'Tx <a href="' + EXPLORER + '/tx/' + hash + '" target="_blank" rel="noopener">' +
+        hash + '</a> · <span class="pending">pending…</span>';
+      var timer = setInterval(function () {
+        rpc('eth_getTransactionReceipt', [hash]).then(function (receipt) {
+          if (!receipt) return;
+          var block = parseInt(receipt.blockNumber, 16);
+          if (receipt.status === '0x0') {
+            clearInterval(timer);
+            status.innerHTML = 'Tx ' + hash + ' · <span class="failed">reverted</span> in block ' + block;
+            return;
+          }
+          rpc('eth_getBlockByNumber', ['finalized', false]).then(function (fin) {
+            var finBlock = fin ? parseInt(fin.number, 16) : 0;
+            var contract = receipt.contractAddress
+              ? ' · contract <a href="' + EXPLORER + '/address/' + receipt.contractAddress +
+                '" target="_blank" rel="noopener">' + receipt.contractAddress + '</a>' : '';
+            if (finBlock >= block) {
+              clearInterval(timer);
+              status.innerHTML = 'Tx <a href="' + EXPLORER + '/tx/' + hash + '" target="_blank" rel="noopener">' +
+                hash + '</a> · <span class="finalized">finalized ✓</span> block ' + block + contract;
+            } else {
+              status.innerHTML = 'Tx ' + hash + ' · included block ' + block +
+                ' · <span class="pending">waiting for finality…</span>' + contract;
+            }
+          });
+        }).catch(function () {});
+      }, 3000);
+    }).catch(function (err) {
+      status.innerHTML = '<span class="failed">Broadcast failed:</span> ' + err.message;
+    });
+  });
+})();
+</script>
+</body>
+</html>
