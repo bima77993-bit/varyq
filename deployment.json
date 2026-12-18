@@ -1,0 +1,9 @@
+{
+  "network": "QMS Testnet",
+  "chainId": 19480,
+  "contract": "0x208A58c41938e5c5EC50796A69fE2a1e11711251",
+  "deployTx": "0x48d5cc6e62bcb6a666bd82a7af864846125d1dbd9dbcf9312b52fee1a2f52778",
+  "deployBlock": 155674,
+  "deployer": "0xA4964c7fF29fD6988E9b290b54A2276b873C0312",
+  "explorer": "https://testnet.qmsscan.io/address/0x208A58c41938e5c5EC50796A69fE2a1e11711251"
+}

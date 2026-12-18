@@ -7,7 +7,7 @@ window.VARYQ_CONFIG = {
   rpcUrl: 'https://rpc.testnet.qms.finance',
   explorerUrl: 'https://testnet.qmsscan.io',
   currencySymbol: 'QMS',
-  contractAddress: null,
-  deployBlock: null,
+  contractAddress: '0x208A58c41938e5c5EC50796A69fE2a1e11711251',
+  deployBlock: 155674,
   repoUrl: 'https://github.com/bima77993-bit/varyq'
 };
